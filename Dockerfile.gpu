@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1.7
+# Orvyn Studio GPU worker: GPU models (world-3d, world-video, long-video, ai-video), Blender and
+# ffmpeg. Orvyn sends only GPU jobs here; HTML renders stay on the CPU worker. Build:
+#   docker build -f Dockerfile.gpu -t orvyn-studio-gpu .
+#
+# Models aren't baked in: each lives under /models/<id> (its repo at a pinned commit, its weights,
+# and a run.py adapter that reads the job with models/orvyn_job.py). Mount them:
+#   docker run --gpus all --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+#     -e STUDIO_KEY=... -v /srv/models:/models:ro -v studio-data:/data -p 8090:8090 orvyn-studio-gpu
+#
+# Region: the Tencent models' licences don't apply in the EU, the UK or South Korea. Orvyn already
+# refuses those models for clients there; host the GPU worker outside those regions too.
+
+FROM rust:1-bookworm AS build
+WORKDIR /src
+COPY . .
+RUN cargo build --release --bins
+# The Orvyn Engine (game thumbnails), at the version this worker is tested with.
+ARG ENGINE_REF=v0.1.0
+ADD https://github.com/OrvynOS/Engine.git#${ENGINE_REF} /engine-src
+RUN rustup target add wasm32-unknown-unknown \
+    && cargo build --release --manifest-path /engine-src/Cargo.toml --target wasm32-unknown-unknown
+
+FROM node:24-bookworm-slim AS libs
+WORKDIR /libs
+COPY web/package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+WORKDIR /engine
+COPY --from=build /engine-src/player/src ./src
+RUN npx --yes esbuild@0.28.2 src/player.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/player.js
+COPY --from=build /engine-src/target/wasm32-unknown-unknown/release/orvyn_engine.wasm ./dist/orvyn_engine.wasm
+
+# CUDA runtime with cuDNN; models bring their own Python packages (in /models/<id>/venv).
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+ARG WITH_BLENDER=1
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ffmpeg bubblewrap ca-certificates python3 python3-venv python3-pip git \
+      fonts-dejavu-core fonts-liberation fonts-noto-core fonts-noto-color-emoji fontconfig \
+    && if [ "$WITH_BLENDER" = "1" ]; then apt-get install -y --no-install-recommends blender; fi \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/orvyn-studio /usr/local/bin/orvyn-studio
+COPY --from=build /src/target/release/studio-mock-model /usr/local/bin/studio-mock-model
+COPY --from=libs /libs/node_modules /opt/studio-libs
+COPY --from=libs /engine/dist /opt/orvyn-engine
+COPY models/orvyn_job.py /opt/orvyn/orvyn_job.py
+COPY models/models.example.json /opt/orvyn/models.example.json
+ENV DATA_DIR=/data STUDIO_CLASS=gpu STUDIO_LIB_DIR=/opt/studio-libs STUDIO_ENGINE_DIR=/opt/orvyn-engine \
+    STUDIO_MODELS_FILE=/models/models.json PYTHONPATH=/opt/orvyn PORT=8090
+RUN useradd --create-home studio && mkdir -p /data && chown studio /data
+USER studio
+VOLUME /data
+EXPOSE 8090
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["/bin/sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/${PORT:-8090} && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"ok\":true' <&3"]
+CMD ["orvyn-studio"]

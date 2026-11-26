@@ -1,0 +1,10 @@
+{
+  "name": "@orvyn/studio-libs",
+  "private": true,
+  "description": "Libraries Orvyn Studio serves to pages at https://studio.local/lib/ (renders have no network).",
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "roughjs": "4.6.6",
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "lyra": {
+    "renderer": "world-3d",
+    "command": ["python", "/models/lyra/run.py", "{job}", "{out}"],
+    "about": "Lyra 1.0 (NVIDIA): image → Gaussian splats. Code Apache-2.0, weights NVIDIA Open Model License. https://github.com/nv-tlabs/lyra"
+  },
+  "hunyuanworld": {
+    "renderer": "world-3d",
+    "command": ["python", "/models/hunyuanworld/run.py", "{job}", "{out}"],
+    "about": "HunyuanWorld 1.0 (Tencent): text/image → panorama + layered mesh. Tencent community licence: not the EU, UK or South Korea. https://github.com/Tencent-Hunyuan/HunyuanWorld-1.0"
+  },
+  "yume": {
+    "renderer": "world-video",
+    "command": ["python", "/models/yume/run.py", "{job}", "{out}"],
+    "about": "YUME 1.5: image + keys → world video. Apache-2.0. https://github.com/stdstu12/YUME"
+  },
+  "worldplay": {
+    "renderer": "world-video",
+    "command": ["python", "/models/worldplay/run.py", "{job}", "{out}"],
+    "about": "HY-World 1.5 WorldPlay (Tencent). Tencent community licence: not the EU, UK or South Korea. https://github.com/Tencent-Hunyuan/HY-WorldPlay"
+  },
+  "gamecraft": {
+    "renderer": "world-video",
+    "command": ["python", "/models/gamecraft/run.py", "{job}", "{out}"],
+    "about": "Hunyuan-GameCraft 1.0 (Tencent). Tencent community licence: not the EU, UK or South Korea. https://github.com/Tencent-Hunyuan/Hunyuan-GameCraft-1.0"
+  },
+  "helios": {
+    "renderer": "long-video",
+    "command": ["python", "/models/helios/run.py", "{job}", "{out}"],
+    "about": "Helios (PKU-YuanGroup): long real-time video. Apache-2.0. https://github.com/PKU-YuanGroup/Helios"
+  },
+  "longlive": {
+    "renderer": "long-video",
+    "command": ["python", "/models/longlive/run.py", "{job}", "{out}"],
+    "about": "LongLive (NVIDIA): prompt-steered long video. Apache-2.0. https://github.com/NVlabs/LongLive"
+  }
+}
